@@ -1,65 +1,150 @@
-import Image from "next/image";
+import Link from "next/link";
+import {
+  getDashboardData,
+  resolveLimit,
+  DEFAULT_LIMIT,
+  LIMIT_STEP,
+} from "@/lib/data";
+import { FILTERS, SORTS, resolveFilter, resolveSort } from "@/lib/filters";
+import FollowerCard from "@/app/components/FollowerCard";
 
-export default function Home() {
+function buildHref(filterKey: string, sortKey: string, n?: number) {
+  const params = new URLSearchParams();
+  if (filterKey !== "all") params.set("filter", filterKey);
+  if (sortKey !== "signal") params.set("sort", sortKey);
+  if (n && n !== DEFAULT_LIMIT) params.set("n", String(n));
+  const qs = params.toString();
+  return qs ? `/?${qs}` : "/";
+}
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string; sort?: string; n?: string }>;
+}) {
+  const sp = await searchParams;
+  const filter = resolveFilter(sp.filter);
+  const sort = resolveSort(sp.sort);
+  const limit = resolveLimit(sp.n);
+
+  const { rows, totalFollowers, totalAnalyzed, totalMatching } =
+    await getDashboardData({
+      filter: sp.filter,
+      sort: sp.sort,
+      limit,
+    });
+
+  const pipelineNotRun = totalFollowers === 0 && totalAnalyzed === 0;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+      {/* header */}
+      <header className="mb-6 border-b border-border pb-4">
+        <h1 className="text-[15px] font-semibold tracking-tight text-foreground">
+          Signal
+        </h1>
+        <p className="tabular mt-1 text-[12px] text-muted">
+          {totalFollowers.toLocaleString()} followers · {totalAnalyzed.toLocaleString()}{" "}
+          analyzed · top {rows.length.toLocaleString()} of{" "}
+          {totalMatching.toLocaleString()} shown
+        </p>
+      </header>
+
+      {!pipelineNotRun && (
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {/* filter chips */}
+          <nav className="flex flex-wrap gap-1.5">
+            {FILTERS.map((f) => {
+              const active = f.key === filter.key;
+              return (
+                <Link
+                  key={f.key}
+                  href={buildHref(f.key, sort.key)}
+                  className={`border px-2.5 py-1 text-[12px] transition-colors ${
+                    active
+                      ? "border-accent text-accent"
+                      : "border-border text-muted hover:border-border-strong hover:text-foreground"
+                  }`}
+                >
+                  {f.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* sort chips */}
+          <nav className="flex flex-wrap gap-1.5">
+            {SORTS.map((s) => {
+              const active = s.key === sort.key;
+              return (
+                <Link
+                  key={s.key}
+                  href={buildHref(filter.key, s.key)}
+                  className={`border px-2.5 py-1 text-[12px] transition-colors ${
+                    active
+                      ? "border-accent text-accent"
+                      : "border-border text-muted hover:border-border-strong hover:text-foreground"
+                  }`}
+                >
+                  {s.label}
+                </Link>
+              );
+            })}
+          </nav>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      )}
+
+      {/* content */}
+      {pipelineNotRun ? (
+        <EmptyPipelineState />
+      ) : rows.length === 0 ? (
+        <EmptyFilterState />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-3">
+            {rows.map((row) => (
+              <FollowerCard key={row.id} row={row} />
+            ))}
+          </div>
+          {totalMatching > rows.length && (
+            <div className="mt-4 flex justify-center">
+              <Link
+                href={buildHref(filter.key, sort.key, limit + LIMIT_STEP)}
+                className="border border-border px-4 py-1.5 text-[12px] text-muted transition-colors hover:border-border-strong hover:text-foreground"
+              >
+                Show {Math.min(LIMIT_STEP, totalMatching - rows.length)} more
+              </Link>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function EmptyPipelineState() {
+  return (
+    <div className="flex flex-col items-center gap-3 border border-border bg-surface px-6 py-16 text-center">
+      <p className="text-[13px] text-foreground">Pipeline hasn&apos;t run yet.</p>
+      <p className="max-w-sm text-[12px] leading-relaxed text-muted">
+        No followers have been ingested and analyzed yet. Run the pipeline to
+        populate this dashboard.
+      </p>
+      <pre className="tabular mt-2 border border-border bg-background px-3 py-2 text-[12px] text-muted-2">
+        pnpm ingest && pnpm filter && pnpm classify
+      </pre>
+    </div>
+  );
+}
+
+function EmptyFilterState() {
+  return (
+    <div className="flex flex-col items-center gap-2 border border-border bg-surface px-6 py-16 text-center">
+      <p className="text-[13px] text-foreground">No matches for this filter.</p>
+      <p className="max-w-sm text-[12px] leading-relaxed text-muted">
+        Try a different category, or select &ldquo;All&rdquo; to see everyone
+        analyzed so far.
+      </p>
     </div>
   );
 }

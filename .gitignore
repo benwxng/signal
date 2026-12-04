@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Supabase
+supabase/.temp/
+
+# data-pipeline scripts: resumable ingest cursor, machine-specific/transient
+scripts/.ingest-state.json
